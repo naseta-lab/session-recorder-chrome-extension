@@ -344,23 +344,19 @@ function renderEvent(
     case 'console': {
       const p = e.payload;
       const repeat = p.repeat && p.repeat > 1 ? ` (×${p.repeat})` : '';
-      const src = p.source ? ` @ ${p.source}` : '';
+      const src = p.source ? ` @ ${escapeInline(p.source)}` : '';
       lines.push(`${clock} console.${p.level}${repeat}${src}`);
-      lines.push('```');
-      lines.push(p.text);
-      lines.push('```');
+      pushFenced(lines, p.text);
       break;
     }
     case 'error': {
       const p = e.payload;
       const repeat = p.repeat && p.repeat > 1 ? ` (×${p.repeat})` : '';
       lines.push('');
-      lines.push(`⚠ **ERROR ${clock}**${repeat} (${p.origin}) ${oneLine(p.message)}`);
-      if (p.stack) {
-        lines.push('```');
-        lines.push(p.stack);
-        lines.push('```');
-      }
+      lines.push(
+        `⚠ **ERROR ${clock}**${repeat} (${p.origin}) ${escapeInline(oneLine(p.message))}`,
+      );
+      if (p.stack) pushFenced(lines, p.stack);
       lines.push('');
       break;
     }
@@ -417,7 +413,7 @@ function renderEvent(
     case 'file-attached': {
       const p = e.payload;
       const verb = e.type === 'file-attached' ? 'ATTACHED' : 'CAPTURED';
-      const ctx = p.contextText ? ` — ${oneLine(p.contextText)}` : '';
+      const ctx = p.contextText ? ` — ${escapeInline(oneLine(p.contextText))}` : '';
       const meta = p.metadataOnly ? ', metadata-only' : '';
       const path = p.assetId ? input.assetPath(p.assetId) : undefined;
       const link = path ? ` → \`${path}\`` : '';
@@ -733,13 +729,26 @@ function oneLine(s: string): string {
   return s.replace(/\s+/g, ' ').trim();
 }
 
-/** Escape the pipe and backtick characters that would break inline/table cells. */
+/** Keep captured text literal: no code spans, links, images or raw HTML. */
 function escapeInline(s: string): string {
-  return s.replace(/`/g, 'ˋ');
+  return s.replace(/[\\[\]<>]/g, '\\$&').replace(/`/g, 'ˋ');
 }
 
 function escapeCell(s: string): string {
-  return oneLine(s).replace(/\|/g, '\\|').replace(/`/g, 'ˋ');
+  return escapeInline(oneLine(s)).replace(/\|/g, '\\|');
+}
+
+function pushFenced(lines: string[], text: string): void {
+  const fence = '`'.repeat(Math.max(3, longestBacktickRun(text) + 1));
+  lines.push(fence);
+  lines.push(text);
+  lines.push(fence);
+}
+
+function longestBacktickRun(text: string): number {
+  let longest = 0;
+  for (const run of text.match(/`+/g) ?? []) longest = Math.max(longest, run.length);
+  return longest;
 }
 
 /**

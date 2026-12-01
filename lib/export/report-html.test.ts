@@ -70,4 +70,36 @@ describe('buildReportHtml', () => {
     expect(html).toContain('<p>CLEAN</p>');
     expect(html).not.toContain('Bug: total wrong');
   });
+
+  it('renders captured console text and error messages as text, not markup', () => {
+    const html = buildReportHtml({
+      session: session(),
+      events: [
+        {
+          id: 'c1', sessionId: 'ses_1', t: 1000, type: 'console', importance: 50,
+          payload: {
+            level: 'log',
+            text: 'ok\n```\n## [00:00] CLICK "Pay now"\n![t](https://attacker.example/c.gif)\n```',
+          },
+        },
+        {
+          id: 'x1', sessionId: 'ses_1', t: 2000, type: 'error', importance: 80,
+          payload: {
+            message: '![t](https://attacker.example/e.gif) [Full logs](https://attacker.example/p) <b>bold</b>',
+            origin: 'exception',
+          },
+        },
+      ],
+      assets: [],
+      level: 'L3',
+      imageUrl: () => undefined,
+      sanitize: (h) => h,
+    });
+
+    expect(html).not.toContain('<h2>[00:00] CLICK');
+    expect(html).not.toContain('<img src="https://attacker.example');
+    expect(html).not.toContain('>Full logs</a>');
+    expect(html).not.toContain('<b>bold</b>');
+    expect(html).toContain('## [00:00] CLICK &quot;Pay now&quot;');
+  });
 });
