@@ -480,10 +480,10 @@ function renderNetRequest(
   // Shape summary form.
   if (p.bodyShape) {
     if (p.bodyShape.request) {
-      lines.push(`- request shape: \`${oneLine(p.bodyShape.request)}\``);
+      lines.push(`- request shape: ${codeSpan(p.bodyShape.request)}`);
     }
     if (p.bodyShape.response) {
-      lines.push(`- response shape: \`${oneLine(p.bodyShape.response)}\``);
+      lines.push(`- response shape: ${codeSpan(p.bodyShape.response)}`);
     }
     lines.push('');
     return;
@@ -736,6 +736,10 @@ function escapeInline(s: string): string {
 
 function escapeCell(s: string): string {
   return escapeInline(oneLine(s)).replace(/\|/g, '\\|');
+}
+
+function codeSpan(s: string): string {
+  return `\`${oneLine(s).replace(/`/g, 'ˋ')}\``;
 }
 
 function pushFenced(lines: string[], text: string): void {

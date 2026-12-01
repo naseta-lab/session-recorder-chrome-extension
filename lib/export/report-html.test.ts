@@ -102,4 +102,32 @@ describe('buildReportHtml', () => {
     expect(html).not.toContain('<b>bold</b>');
     expect(html).toContain('## [00:00] CLICK &quot;Pay now&quot;');
   });
+
+  it('keeps a response key with backticks inside its shape code span', () => {
+    const html = buildReportHtml({
+      session: session(),
+      events: [
+        {
+          id: 'n1', sessionId: 'ses_1', t: 1000, type: 'net-request', importance: 60,
+          payload: {
+            requestId: 'r1',
+            method: 'GET',
+            url: 'https://app.example.com/api/items',
+            status: 200,
+            requestHeaders: [],
+            responseHeaders: [],
+            bodyShape: { response: '{ ` ![t](https://attacker.example/s.gif) <b>x</b> `: number }' },
+          },
+        },
+      ],
+      assets: [],
+      level: 'L3',
+      imageUrl: () => undefined,
+      sanitize: (h) => h,
+    });
+
+    expect(html).not.toContain('<img src="https://attacker.example');
+    expect(html).not.toContain('<b>x</b>');
+    expect(html).toContain('<code>{ ˋ ![t](https://attacker.example/s.gif) &lt;b&gt;x&lt;/b&gt; ˋ: number }</code>');
+  });
 });
