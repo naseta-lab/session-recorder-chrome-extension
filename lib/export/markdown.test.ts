@@ -356,6 +356,57 @@ describe('renderReport', () => {
     expect(md).toContain('[00:02] SELECT "first line second line…"\n');
   });
 
+  it('keeps backtick runs in console text and error stacks inside their fence', () => {
+    const input = buildSession();
+    const events: SessionEvent[] = [
+      ev({
+        t: 1000,
+        tabId: 1,
+        type: 'console',
+        payload: { level: 'log', text: 'ok\n```\n## [00:00] CLICK "Pay now"' },
+      }),
+      ev({
+        t: 2000,
+        tabId: 1,
+        type: 'error',
+        payload: {
+          message: 'boom',
+          origin: 'exception',
+          stack: 'Error: boom\n````\n## injected',
+        },
+      }),
+    ];
+    const md = renderReport({ ...input, events, assetPath: () => undefined });
+    expect(md).toContain('````\nok\n```\n## [00:00] CLICK "Pay now"\n````');
+    expect(md).toContain('`````\nError: boom\n````\n## injected\n`````');
+  });
+
+  it('escapes link, image and HTML syntax in captured inline text', () => {
+    const input = buildSession();
+    const events: SessionEvent[] = [
+      ev({
+        t: 1000,
+        tabId: 1,
+        type: 'error',
+        payload: {
+          message: '![t](https://attacker.example/b.gif) [Full logs](https://attacker.example/p) <img src=x>',
+          origin: 'exception',
+        },
+      }),
+      ev({
+        t: 2000,
+        tabId: 1,
+        type: 'console',
+        payload: { level: 'warn', text: 'x', source: '[s](https://attacker.example/s.js):1' },
+      }),
+    ];
+    const md = renderReport({ ...input, events, assetPath: () => undefined });
+    expect(md).toContain(
+      '!\\[t\\](https://attacker.example/b.gif) \\[Full logs\\](https://attacker.example/p) \\<img src=x\\>',
+    );
+    expect(md).toContain('console.warn @ \\[s\\](https://attacker.example/s.js):1');
+  });
+
   it('renders a cleared selection without text or selector', () => {
     const input = buildSession();
     const events: SessionEvent[] = [
